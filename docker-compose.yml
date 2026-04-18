@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: odoo_db_dev
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=odoo_dev_pwd
+      - POSTGRES_USER=odoo
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data/pgdata
+    restart: unless-stopped
+
+  web:
+    image: odoo:18.0
+    container_name: odoo_web_dev
+    depends_on:
+      - db
+    ports:
+      - "8069:8069"
+    volumes:
+      - ./web_data:/var/lib/odoo
+      - ./config:/etc/odoo
+      - ./addons:/mnt/extra-addons
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=odoo_dev_pwd
+    # FLAG EXPLORATORIO: --dev=all permite hot-reloading. 
+    # Si cambias código Python o XML en tu IDE, Odoo lo detecta y recarga sin reiniciar el contenedor.
+    command: --dev=all
+    restart: unless-stopped
