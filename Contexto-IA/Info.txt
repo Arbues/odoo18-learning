@@ -1,0 +1,29 @@
+Ruta de wsl:
+╭─ ♥ 16:11 |          odoo18-dev-env
+╰─ pwd
+/home/arbues/Github/personales/odoo18-dev-env
+
+DATABASE MAIN:
+Master Password: admin_dev 2026
+Database Name: odoo_dev_db
+Email: kikhee2601@gmail.com
+Password: admin
+Phone Number: 987654321
+Language: Spanish (PE) / Español (PE)
+Country: Peru
+Demo Data: yes
+
+
+EN LA WEB:
+http://localhost:8069/odoo/apps
+
+Guia de instalación en obsidian: "C:\Users\kikhe\OneDrive\Documentos\Arbués Enrique PV\Enrique-Obsidian\Guia para instalcion de odoo en local WSL2.md"
+
+Mi repo en GitHub: https://github.com/Arbues/odoo18-learning	 	
+
+Aqui te conectas al contenedor docker:
+docker exec -it odoo_web_dev bash
+
+Aqui verás los errores de Python (Tracebacks) en tiempo real en una terminal nueva:
+docker logs -f odoo_web_dev
+

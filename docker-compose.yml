@@ -22,6 +22,7 @@ services:
       - ./web_data:/var/lib/odoo
       - ./config:/etc/odoo
       - ./addons:/mnt/extra-addons
+      - /home/arbues/Github/otros/tutorials/18.0:/mnt/tutorials # <--- AÑADE ESTO
     environment:
       - HOST=db
       - USER=odoo

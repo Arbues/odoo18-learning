@@ -1,0 +1,115 @@
+### Paso 1: Preparación del Repositorio y Carpetas Base
+Creamos la estructura de carpetas y el `.gitignore` para no subir datos pesados a GitHub.
+
+```bash
+# 1. Crear el directorio del proyecto
+mkdir -p ~/Github/personales/odoo18-dev-env
+cd ~/Github/personales/odoo18-dev-env
+
+# 2. Inicializar Git
+git init
+
+# 3. Crear el archivo .gitignore
+cat <<EOF > .gitignore
+postgres_data/
+web_data/
+*.pyc
+__pycache__/
+.DS_Store
+EOF
+
+# 4. Crear las carpetas de volúmenes
+mkdir -p config addons postgres_data web_data
+```
+
+### Paso 2: La Vacuna (Permisos Preventivos)
+**Este es el paso crítico que aprendimos.** Le daremos permisos totales a las carpetas *antes* de que Docker intente escribir en ellas. Esto evita el error de `Permission denied: '/var/lib/odoo/sessions'` (UID 101) y los errores de Postgres (UID 70).
+
+```bash
+sudo chmod -R 777 config addons postgres_data web_data
+```
+
+### Paso 3: Creación de Archivos de Configuración
+Creamos el `docker-compose.yml` (con el flag `--dev=all` activado) y el `odoo.conf` optimizado para WSL2.
+
+```bash
+# 1. Crear docker-compose.yml
+cat <<EOF > docker-compose.yml
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: odoo_db_dev
+    environment:
+      - POSTGRES_DB=postgres
+      - POSTGRES_PASSWORD=odoo_dev_pwd
+      - POSTGRES_USER=odoo
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data/pgdata
+    restart: unless-stopped
+
+  web:
+    image: odoo:18.0
+    container_name: odoo_web_dev
+    depends_on:
+      - db
+    ports:
+      - "8069:8069"
+    volumes:
+      - ./web_data:/var/lib/odoo
+      - ./config:/etc/odoo
+      - ./addons:/mnt/extra-addons
+    environment:
+      - HOST=db
+      - USER=odoo
+      - PASSWORD=odoo_dev_pwd
+    command: --dev=all
+    restart: unless-stopped
+EOF
+
+# 2. Crear configuración de Odoo
+cat <<EOF > config/odoo.conf
+[options]
+addons_path = /mnt/extra-addons
+data_dir = /var/lib/odoo
+admin_passwd = admin_dev_2026
+limit_time_cpu = 1200
+limit_time_real = 2400
+max_cron_threads = 0
+workers = 0
+EOF
+```
+
+### Paso 4: Despliegue y Scaffolding del Módulo
+Levantamos los contenedores y creamos la plantilla de tu primer módulo, resolviendo el problema de permisos de creación al hacerlo directamente como superusuario (`-u 0`) dentro de Docker, y luego reclamando la propiedad para tu usuario de WSL.
+
+```bash
+# 1. Levantar la infraestructura en segundo plano
+docker compose up -d
+
+# 2. Esperar 5 segundos para que los contenedores arranquen correctamente
+sleep 5
+
+# 3. Crear el módulo 'mi_primer_modulo' como root dentro del contenedor
+docker exec -u 0 -it odoo_web_dev odoo scaffold mi_primer_modulo /mnt/extra-addons/
+
+# 4. Reclamar los permisos del nuevo módulo para que tu IDE (VSCode/PyCharm) pueda editarlo
+sudo chown -R $USER:$USER ./addons/mi_primer_modulo
+sudo chmod -R 777 ./addons/mi_primer_modulo
+```
+
+### Paso 5: Primer Commit
+Ahora que la base está limpia y funcional, la aseguramos en Git.
+
+```bash
+git add .
+git commit -m "init: setup odoo 18 dev environment via docker-compose"
+```
+
+### Comprobación Final en la Nueva Laptop
+1. Abre tu navegador y entra a `http://localhost:8069`.
+2. Crea la base de datos de pruebas (el Master Password es `admin_dev_2026`).
+3. Activa el modo desarrollador en los Ajustes de Odoo.
+4. Abre la carpeta `~/Github/personales/odoo18-dev-env` en tu IDE y empieza a codear.
+
+Con este script "copiar y pegar", tu flujo de instalación queda completamente estandarizado.
