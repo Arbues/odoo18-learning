@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+
+    "odoo-agentic": {
+          "type": "local",
+          "command": ["odoo-mcp-server-conn"],
+          "environment": {
+            "ODOO_URL": "http://localhost:8069",
+            "ODOO_DB": "odoo_dev_db",
+            "ODOO_USERNAME": "kikhee2601@gmail.com",
+            "ODOO_PASSWORD": "admin"
+          },
+          "enabled": true
+    },
+    "odoo-yolo": {
+      "type": "local",
+      "command": ["uvx", "mcp-server-odoo"],
+      "environment": {
+        "ODOO_URL": "http://localhost:8069",
+        "ODOO_DB": "odoo_dev_db",
+        "ODOO_USER": "admin",
+        "ODOO_PASSWORD": "admin",
+        "ODOO_YOLO": "true",
+        "ODOO_MCP_ENABLE_METHOD_CALLS": "true",
+        "ODOO_LOCALE": "es_PE"
+      },
+      "enabled": true
+    }
+
+    
+  }
+}
