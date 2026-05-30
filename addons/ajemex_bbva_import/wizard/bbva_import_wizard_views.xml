@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_bbva_import_wizard_form" model="ir.ui.view">
+        <field name="name">bbva.import.wizard.form</field>
+        <field name="model">bbva.import.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Importar Extracto BBVA (AJEMEX)">
+                <div class="alert alert-info" role="alert" invisible="not test_mode">
+                    <strong>Modo Pruebas Activado:</strong> El sistema permitirá importar líneas duplicadas. Úselo solo para pruebas.
+                </div>
+                <group>
+                    <field name="journal_id"/>
+                    <field name="test_mode" widget="boolean_toggle"/>
+                </group>
+                <label for="raw_text" string="Pegue aquí el texto crudo del extracto:"/>
+                <field name="raw_text" placeholder="220002114320025196287..."/>
+                <footer>
+                    <button name="action_process_import" string="Procesar e Inyectar" type="object" class="btn-primary"/>
+                    <button string="Cancelar" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_bbva_import_wizard" model="ir.actions.act_window">
+        <field name="name">Importar BBVA (TXT)</field>
+        <field name="res_model">bbva.import.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Menú AJEMEX en Contabilidad -->
+    <menuitem id="menu_ajemex_root" 
+              name="AJEMEX" 
+              parent="account.menu_finance" 
+              sequence="99"/>
+
+    <!-- Acción para ver el historial (Asientos del diario) -->
+    <record id="action_bbva_history" model="ir.actions.act_window">
+        <field name="name">Historial de Importaciones BBVA</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('bbva_import_hash', '!=', False)]</field>
+        <field name="context">{'search_default_draft': 1}</field>
+    </record>
+
+    <!-- Menú para importar -->
+    <menuitem id="menu_bbva_import_action" 
+              name="1. Importar Extracto (TXT)" 
+              parent="menu_ajemex_root" 
+              action="action_bbva_import_wizard" 
+              sequence="10"/>
+
+    <!-- Menú para ver historial -->
+    <menuitem id="menu_bbva_history_action" 
+              name="2. Historial y Revisiones" 
+              parent="menu_ajemex_root" 
+              action="action_bbva_history" 
+              sequence="20"/>
+</odoo>
