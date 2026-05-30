@@ -1,0 +1,297 @@
+____________________________________________________________________________________________________________________________________________________________________________________________
+A&F/SAP MX/Ejemplo data/cecos_ecp.xlsx (solo son algunas líneas de la tabla):
+
+COMPANIA	SUCURSAL	EJERCICIO	PERIODOCTB	ASIENTO	COMPROBANT	LINEAVOU	CTAAUTOMAT	FECVOCHER	TIPODOCCTB	CODAUXILIA	CODCONTAB	CENTROCOST	NATURALEZA	FLGCANCSOL	FLGCANCDOL	TIPODOC	VOUNSER	VOUNNUM	TRANSREFER	NRODOCREF	NROREGISTR	FECOPER	FECVCMTO	NROCHEQUE	TIPOCAMBIO	IMPSOL	IMPDOLAR	GLOSA	ORDTRAB	TIPODOCREF	VOUNDOCREF	COMPROGTO	FLGGTODIST	FLUJOEFEC	SALDO	GASTO	MOTIVO	ESTADO	FECCREA	HORCREA	USUCREA	FECULTMOD	HORULTIMOD	ULTUSUMOD	CATEGORIA	CANAL	CIADOC	SUCDOC	RFC	REGION	INTERCOM	CODAUXPER
+EC01	G003	2025	12	13	1561	1		02/12/2025	PP	0	4111110201		H	F	F	PP						02/12/2025	08/03/2024			-567161.6		DECIMO TS 2025		PP	1561							A	08/12/2025	13:30:33	CGARCIA	08/12/2025	13:30:33	CGARCIA			EC01	G201				
+EC01	G003	2025	12	13	1561	2		02/12/2025	PP	0	4111110201	240010101	D	F	F	PP						02/12/2025	08/03/2024			4579.89		DECIMO TS 2025		PP	1561							A	08/12/2025	13:30:33	CGARCIA	08/12/2025	13:30:33	CGARCIA			EC01	G201				
+
+____________________________________________________________________________________________________________________________________________________________________________________________
+A&F/SAP MX/Ejemplo data/voucher contable.xlsx (solo son algunas líneas de la tabla):
+
+COSTCENTER	CONTROLLINGAREA	COMP_CODE	VALIDEZ	NAME	DESCRIPT	FECHA_MOD
+110010001	PA07	PA07	H	GASTOS GENERALES GES	GASTOS GENERALES GESTION DE VENTAS	
+110010002	PA07	PA07	H	EXPORTACIONES	EXPORTACIONES	
+110010201	PA07	PA07	H	GERENCIA COMERCIAL	GERENCIA COMERCIAL	
+
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+Local México/Estados de cuenta bancario con BBVA/Extractos bancarios BBVA.pdf:
+
+# [cite_start]Integración de Extractos Bancarios BBVA [cite: 1, 2]
+
+## [cite_start]1. Proceso de Registro de Extractos [cite: 3]
+[cite_start]El sistema de integración opera mediante una aplicación alojada en el servidor **10.0.16.6** (Apache Tomcat)[cite: 4]. [cite_start]Esta aplicación se ejecuta automáticamente **cada 5 minutos**, realizando la lectura de los archivos de extractos y registrándolos en una tabla temporal de la base de datos **MXBDAJE**[cite: 4].
+
+### [cite_start]Operaciones de Inserción SQL [cite: 5]
+[cite_start]La aplicación Java ejecuta las siguientes sentencias para cargar los datos[cite: 5]:
+
+```sql
+-- Proceso automatizado
+INSERT INTO TMP_BCO_EECC(COMPANIA, LINEA, TEXTO, ARCHIVO, FECHA, FLGPROCESADO, USUARIO) 
+[cite_start]VALUES(?,?,?,?,?,?,?) [cite: 6]
+
+-- Proceso manual (FIX)
+INSERT INTO TMP_BCO_EECC_FIX(COMPANIA, LINEA, TEXTO, ARCHIVO, FECHA, FLGPROCESADO, USUARIO) 
+[cite_start]VALUES(?,?,?,?,?,?,?) [cite: 7]
+```
+
+### [cite_start]Estructura de las Tablas Temporales [cite: 8]
+[cite_start]Los campos utilizados en `TMP_BCO_EECC` y `TMP_BCO_EECC_FIX` son[cite: 8]:
+
+* [cite_start]**COMPANIA**: Identificador de la compañía[cite: 9].
+* [cite_start]**LINEA**: Número correlativo dentro del archivo[cite: 10].
+* [cite_start]**TEXTO**: Contenido de la línea procesada[cite: 11].
+* [cite_start]**ARCHIVO**: Nombre del archivo de origen[cite: 12].
+* [cite_start]**FECHA**: Fecha del registro[cite: 13].
+* [cite_start]**FLGPROCESADO**: Indicador de estado (0: No procesado, 1: Procesado)[cite: 14].
+* [cite_start]**USUARIO**: Valor fijo definido como `SISINTBCO`[cite: 15].
+
+---
+
+## [cite_start]2. Procesamiento en Base de Datos (MXBDAJE) [cite: 22, 50]
+[cite_start]Una vez los datos están en las tablas temporales, se utiliza el Job **MX33_REPLICAR_EECC_BANCOS** para procesar la información[cite: 22].
+
+* [cite_start]**Orquestador Principal**: El Stored Procedure `USP_BCO_EECC_IMPORTAR_REPLICAR` se encarga de dirigir el registro de los extractos sin requerir parámetros de entrada[cite: 24].
+* [cite_start]**Procedimientos Relacionados**: [cite: 25]
+    * [cite_start]`USP_BCO_EECC_IMPORTAR_0002` [cite: 26]
+    * [cite_start]`USP_BCO_EECC_IMPORTAR_REPLICAR_FIX` [cite: 27]
+    * [cite_start]`USP_BCO_EECC_IMPORTAR_0002_FIX` [cite: 28]
+
+> [cite_start]**Nota sobre el proceso FIX**: Las tablas y procedimientos que terminan en `_FIX` se implementaron para permitir la ejecución manual de todo el flujo cuando sea necesario, independientemente del proceso automatizado[cite: 29].
+
+---
+
+## [cite_start]3. Descripción Detallada del Flujo de Interfaz [cite: 30]
+
+### [cite_start]Fase I: Preparación de Insumos (Proceso Externo) [cite: 31]
+* [cite_start]**Paso 01**: La aplicación de Bancomer descarga los estados de cuenta en formato plano (`.txt`) y los deposita en una ruta específica del sistema de archivos (Disco) que sirve como "bandeja de entrada"[cite: 32, 33].
+
+### [cite_start]Fase II: Extracción y Carga (Java Tomcat) [cite: 34, 49]
+* [cite_start]**Paso 02**: El Job de Tomcat escanea la carpeta de entrada cada 5 minutos en busca de archivos nuevos[cite: 35].
+* [cite_start]**Paso 03**: El sistema de archivos retorna el flujo de datos (*stream*) al servidor para su procesamiento en memoria[cite: 36].
+* [cite_start]**Paso 04**: La aplicación parsea el contenido y realiza el `INSERT` en las tablas temporales de la BD **MXBDAJE**[cite: 37, 38].
+
+### [cite_start]Fase III: Gestión de Archivos y Limpieza [cite: 39]
+* [cite_start]**Paso 05**: Tras confirmar la recepción en la base de datos, el componente Java mueve el archivo original a la carpeta `/Procesados/` para evitar duplicidad en el siguiente ciclo[cite: 40, 41].
+
+### [cite_start]Fase IV: Procesamiento de Negocio [cite: 42]
+* [cite_start]**Paso 06**: Se dispara el Job de la base de datos por horario o evento[cite: 43].
+* [cite_start]**Paso 07**: El Stored Procedure lee los registros temporales y aplica la lógica de negocio (validaciones, limpieza de duplicados y cruces)[cite: 44, 45].
+* [cite_start]**Paso 08**: Se realiza el registro final en las **Tablas de Movimientos**, dejando la información lista para usuarios finales o sistemas contables[cite: 46].
+
+DIAGRAMA:
+sequenceDiagram
+    participant AB as App Bancomer
+    participant SA as Sistema de Archivos
+    participant JT as Java Tomcat (Job 5min)
+    participant BD as BD (MXBDAJE)
+    participant JS as Job / Stored Procedure
+
+    Note over AB, SA: Proceso Externo
+    AB->>SA: 1. Descarga y guarda archivos (.csv/.txt)
+
+    Note over JT: Se activa cada 5 minutos
+    JT->>SA: 2. Busca archivos recientes en carpeta de entrada/
+    SA-->>JT: 3. Retorna flujo de datos
+
+    JT->>BD: 4. INSERT de registros
+    JT->>SA: 5. Archivo se mueve a procesados/
+    Note right of JT: Mueve archivo a 'Procesados'
+
+    Note over JS: Disparo por programación o evento
+    JS->>BD: 6. Lectura de tablas MXBDAJE
+    JS->>BD: 7. Ejecuta lógica de negocio (Stored Procedure)
+    JS->>BD: 8. Registro final en Tablas de Movimientos
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+MDCH007418030001205230622603051500.txt:
+
+11000000000120523062
+220002114500083301638     PAGO CUENTA DE TERCERO   BNET    1509678998 Ajemex            00000000001000.000000002347014.03N06099805/03/2614:58:4505/03/2605/03/26
+22000211449               DEPOSITO EN EFECTIVO                                          00000000009364.500000002346014.03C02442705/03/2614:57:0005/03/2605/03/26
+220002114480163738758  072SPEI RECIBIDOBANORTE     0050326050326                        00000000051413.600000002336649.53T20600705/03/2614:56:3905/03/2605/03/26
+22000211447               DEPOSITO EN EFECTIVO                                          00000000002524.000000002285235.93C02474305/03/2614:54:0505/03/2605/03/26
+220002114460083686860     PAGO CUENTA DE TERCERO   BNET    1542954645 Guia23074         00000000000271.000000002282711.93N06099805/03/2614:52:4305/03/2605/03/26
+22000211445               DEPOSITO EN EFECTIVO                                          00000000020748.000000002282440.93C02505805/03/2614:52:0905/03/2605/03/26
+220002114440020892478     PAGO CUENTA DE TERCERO   BNET    1542954645 23087             00000000004961.000000002261692.93N06099805/03/2614:52:0005/03/2605/03/26
+220002114430009758158     PAGO CUENTA DE TERCERO   BNET    1542954645 Guia 23090 23091  00000000006887.760000002256731.93N06099805/03/2614:51:0705/03/2605/03/26
+220002114420046636824     PAGO CUENTA DE TERCERO   BNET    1568520338 Transf a AJEMEX SA00000000001570.000000002249844.17N06099805/03/2614:43:5405/03/2605/03/26
+220002114410043528320     PAGO CUENTA DE TERCERO   BNET    1535564497 Transf a AJEMEX SA00000000000147.000000002248274.17N06099805/03/2614:43:3205/03/2605/03/26
+220002114400025832790     PAGO CUENTA DE TERCERO   BNET    1558126067 Andres            00000000011948.000000002248127.17N06099805/03/2614:39:2905/03/2605/03/26
+220002114390091523521     PAGO CUENTA DE TERCERO   BNET    1563528568 ventas productos  00000000000465.000000002236179.17N06099805/03/2614:38:5605/03/2605/03/26
+220002114380163606384  014SPEI RECIBIDOSANTANDER   2813802TRANSFERENCIA A AJEMEX MEX    00000000000307.000000002235714.17T20600705/03/2614:36:0205/03/2605/03/26
+22000211437******3062     DEPOSITO EFECTIVO PRACTICMAR05 14:31 PRAC      4767 FOLIO:709400000000011500.000000002235407.17AA7017205/03/2614:31:1905/03/2605/03/26
+22000211436******3062     DEPOSITO EFECTIVO PRACTICMAR05 14:30 PRAC      4767 FOLIO:709200000000003500.000000002223907.17AA7017205/03/2614:30:0005/03/2605/03/26
+22000211435******3062     DEPOSITO EFECTIVO PRACTICMAR05 14:28 PRAC      4767 FOLIO:708900000000003775.000000002220407.17AA7017205/03/2614:28:3705/03/2605/03/26
+22000211434******3062     DEPOSITO EFECTIVO PRACTICMAR05 14:27 PRAC      4767 FOLIO:708700000000000900.000000002216632.17AA7017205/03/2614:27:2305/03/2605/03/26
+220002114330090218035     PAGO CUENTA DE TERCERO   BNET    1582762272 1831              00000000000068.000000002215732.17N06099805/03/2614:21:1105/03/2605/03/26
+
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+
+Local México/Facturacion Electronica/Facturación Electrónica.pdf
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+Local México/Integraciones EDI/Integraciones EDI (REST).pdf
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+Local México/Recepcion Facturas Viaticos V1/Recepcion Facturas Viaticos V1.pdf
+
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+A&F/SAP MX/Procesos Macro Proyecto Apolo 2022.mzo.pptx:
+
+# Procesos Proyecto Talento Humano Grupo AJE:
+
+## Flujo Macro: Administración del Personal
+
+### INFORMACION EXTRA:
+Analista / Coordinador de TH: "ROLES POR PAÍS: BO: Auxiliar de TH. Demás países: Analista/Coordinador de TH."
+Coordinador de Talento Humano: "ROLES POR PAÍS: PE, CO, MX, VE, EC y GLOBAL: Analista de Talento Humano. Demás países: Coordinador de Talento Humano."
+
+graph TD
+    %% Definición de Estilos
+    classDef startEvent fill:#d4edda,stroke:#28a745,stroke-width:2px,color:#000;
+    classDef endEvent fill:#f8d7da,stroke:#dc3545,stroke-width:4px,color:#000;
+    classDef task fill:#fff,stroke:#0056b3,stroke-width:2px,color:#000;
+    classDef gateway fill:#fff9c4,stroke:#fbc02d,stroke-width:2px,color:#000;
+    classDef milestone fill:#fff,stroke:#333,stroke-dasharray: 5 5;
+
+    %% Carril: Analista / Coordinador de TH
+    subgraph Analista_Coordinador_TH [Analista / Coordinador de TH]
+        S(( )):::startEvent
+        G1{+}:::gateway
+        T1[Gestión de contrato de personal <br/>y registro de información]:::task
+        M1(Personal activado):::milestone
+        
+        GE{ }:::gateway
+        T_Datos[Gestionar los datos <br/>de los empleados]:::task
+        T_Mov[Gestión de movimientos <br/>de puestos de trabajo]:::task
+        
+        M_Desv(Necesidad de desvinculación):::milestone
+        T_Desv[Gestión de desvinculación]:::task
+    end
+
+    %% Carril: Coordinador de Talento Humano
+    subgraph Coordinador_TH [Coordinador de Talento Humano]
+        T_Tiempo[Gestión de tiempo]:::task
+        G2{X}:::gateway
+        T_Ausencia[Gestión de ausencia]:::task
+        G3{X}:::gateway
+    end
+
+    %% Carril: Jefe Inmediato
+    subgraph Jefe_Inmediato [Jefe Inmediato del Área Usuaria]
+        T_Laboral[Gestión laboral]:::task
+    end
+
+    %% Evento de Fin
+    E(( )):::endEvent
+    G_Fin{X}:::gateway
+
+    %% Flujos y Conexiones
+    S -- "Personal Seleccionado" --> G1
+    G1 --> T1
+    G1 --> T_Laboral
+    
+    T1 --> M1
+    M1 --> T_Tiempo
+    
+    T_Tiempo --> G2
+    G2 -- "Sí" --> T_Ausencia
+    G2 -- "No" --> G3
+    T_Ausencia --> G3
+    
+    G3 --> GE
+    
+    GE -- "Actualización de datos" --> T_Datos
+    GE -- "Requerimiento movimiento" --> T_Mov
+    
+    T_Datos --> M_Desv
+    T_Mov --> M_Desv
+    
+    M_Desv --> T_Desv
+    
+    T_Desv --> G_Fin
+    T_Laboral --> G_Fin
+    G_Fin --> E
+
+    %% Notas (Labels externos)
+    click T1 "Personal local o extranjero"
+
+## Flujo Macro: Gestión de Nómina
+### INFORMACION EXTRA:
+Analista de Nómina: "ROLES POR PAÍS: BO: Auxiliar. EC y CAM: Coordinador de Nómina. Demás Países: Analista de Nómina."
+Coordinador de Talento Humano: "ROLES POR PAÍS: CAM: Analista de Nómina. BO: Jefe de TH. Demás Países: Coordinador de TH."
+Jefe de Talento Humano: "ROLES POR PAÍS: BO, Global, NI: Jefe de Talento Humano. CO, MX, EC, CR, GT, PA, HO, SV: Coordinador de TH."
+Gerencia TH: "ROLES POR PAÍS: Bolivia: Country Manager. CAM Norte: Coordinador TH Guatemala. Demás: Gerencias TH País."
+
+graph TD
+    %% Definición de Estilos
+    classDef startEvent fill:#dcedc8,stroke:#8bc34a,stroke-width:2px;
+    classDef endEvent fill:#ffcdd2,stroke:#e53935,stroke-width:4px;
+    classDef task fill:#e8f0fe,stroke:#1565c0,stroke-width:2px,color:#000;
+    classDef gateway fill:#fffde7,stroke:#fbc02d,stroke-width:2px,color:#8bc34a;
+    classDef timer fill:#f5f5f5,stroke:#8d6e63,stroke-width:2px,color:#000;
+
+    %% Carril: Analista de Nómina
+    subgraph Analista_Nomina [Analista de Nómina]
+        S(( )):::startEvent
+        T1["1. Recopilar los<br/>datos de la nómina<br/>[+]"]:::task
+    end
+
+    %% Carril: Coordinador de Talento Humano
+    subgraph Coordinador_TH [Coordinador de Talento Humano]
+        T2["2. Procesar los<br/>datos de la nómina<br/>[+]"]:::task
+        
+        G1{+}:::gateway
+        
+        E_Cierre(("🕒<br/>Calendario de<br/>Cierre")):::timer
+        E_Pago(("🕒<br/>Fecha de<br/>pago")):::timer
+        
+        T5["5. Informe de fin de<br/>período de nómina e<br/>impuestos.<br/>[+]"]:::task
+        T6["6. Emitir métricas<br/>y reportes al<br/>empleado<br/>[+]"]:::task
+        
+        G2{+}:::gateway
+        E_Fin(( )):::endEvent
+    end
+
+    %% Carril: Jefe de Talento Humano
+    subgraph Jefe_TH [Jefe de Talento Humano]
+        T3["3. Validar datos<br/>de nómina<br/>[+]"]:::task
+    end
+
+    %% Carril: Gerencia TH
+    subgraph Gerencia_TH [Gerencia TH]
+        T4["4. Aprobar y<br/>ejecutar pago<br/>[+]"]:::task
+    end
+
+    %% Flujos y Conexiones
+    S --> T1
+    T1 --> T2
+    T2 --> T3
+    T3 --> T4
+    
+    T4 --> G1
+    
+    G1 --> E_Cierre
+    E_Cierre --> T5
+    
+    G1 --> E_Pago
+    E_Pago --> T6
+    
+    T5 --> G2
+    T6 --> G2
+    
+    G2 --> E_Fin
+_________________________________________________________________________________________________________________________________________________________________________________________
+
+
+____________________________________________________________________________________________________________________________________________________________________________________________
+
+
+
+
+
+
+
